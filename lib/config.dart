@@ -1,8 +1,6 @@
-// Isi dua nilai di bawah dengan milik project Supabase lu sendiri.
-// Dashboard Supabase → Project Settings → API → copy URL + anon public key.
 class AppConfig {
-  static const String supabaseUrl = 'https://YOUR-PROJECT.supabase.co';
-  static const String supabaseAnonKey = 'YOUR-ANON-KEY';
+  static const String supabaseUrl = 'https://uuccurqbavxprxkuujbu.supabase.co';
+  static const String supabaseAnonKey = 'sb_publishable_JfE1W1qIYJ_F7-UiWHKFWw_RhyccuHA';
 
   // Default speed limit motor (km/j)
   static const double defaultSpeedLimitKmh = 45.0;
