@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Scaffold Android boilerplate
+        run: |
+          flutter create --org com.loversstyle --project-name lovers_style --platforms=android _scaffold
+          mkdir -p android/gradle/wrapper android/app/src/main
+          cp -rn _scaffold/android/gradle/. android/gradle/ || true
+          cp -rn _scaffold/android/gradlew android/ || true
+          cp -rn _scaffold/android/gradlew.bat android/ || true
+          cp -rn _scaffold/android/app/src/main/res android/app/src/main/ || true
+          cp -rn _scaffold/android/app/src/debug android/app/src/ || true
+          cp -rn _scaffold/android/app/src/profile android/app/src/ || true
+          rm -rf _scaffold
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Precache Android artifacts
+        run: flutter precache --android
+
+      - name: Build release APK
+        run: flutter build apk --release --split-per-abi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lovers-style-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 30
