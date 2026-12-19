@@ -25,26 +25,189 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Scaffold Android boilerplate
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Patch third-party plugin Gradle files
+        run: |
+          python3 - <<'PY'
+          import glob, os, re
+
+          for path in glob.glob(os.path.expanduser('~/.pub-cache/hosted/pub.dev/*/android/build.gradle')):
+              with open(path, 'r') as f:
+                  s = f.read()
+              s2 = s
+              s2 = re.sub(r'\bflutter\.compileSdkVersion\b', '34', s2)
+              s2 = re.sub(r'\bflutter\.minSdkVersion\b', '24', s2)
+              s2 = re.sub(r'\bflutter\.targetSdkVersion\b', '34', s2)
+              s2 = re.sub(r'\bflutter\.ndkVersion\b', '"25.1.8937393"', s2)
+
+              if 'maplibre_gl' in path and 'namespace' not in s2:
+                  s2 = re.sub(r'(android\s*\{)', r'\1\n    namespace "org.maplibre.gl"', s2, count=1)
+              if 'app_links' in path and 'namespace' not in s2:
+                  s2 = re.sub(r'(android\s*\{)', r'\1\n    namespace "com.llfbandit.app_links"', s2, count=1)
+              if 'flutter_local_notifications' in path and 'namespace' not in s2:
+                  s2 = re.sub(r'(android\s*\{)', r'\1\n    namespace "dexterous.com.flutter.local_notifications"', s2, count=1)
+
+              if s2 != s:
+                  with open(path, 'w') as f:
+                      f.write(s2)
+                  print('PATCHED:', path)
+          PY
+
+      - name: Scaffold fresh Android project
         run: |
           flutter create --org com.loversstyle --project-name lovers_style --platforms=android _scaffold
-          mkdir -p android/gradle/wrapper android/app/src/main
-          cp -rn _scaffold/android/gradle/. android/gradle/ || true
-          cp -rn _scaffold/android/gradlew android/ || true
-          cp -rn _scaffold/android/gradlew.bat android/ || true
-          cp -rn _scaffold/android/app/src/main/res android/app/src/main/ || true
-          cp -rn _scaffold/android/app/src/debug android/app/src/ || true
-          cp -rn _scaffold/android/app/src/profile android/app/src/ || true
+          rm -rf android
+          mv _scaffold/android ./android
           rm -rf _scaffold
 
-      - name: Clean Gradle & Flutter cache
+          grep -rl "com.loversstyle.lovers_style" android | xargs -r sed -i 's/com\.loversstyle\.lovers_style/com.loversstyle.app/g'
+
+          rm -rf android/app/src/main/kotlin/com/loversstyle/lovers_style
+          mkdir -p android/app/src/main/kotlin/com/loversstyle/app
+
+          cat > android/app/src/main/kotlin/com/loversstyle/app/MainActivity.kt <<'KOTLIN'
+          package com.loversstyle.app
+
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+          import android.content.Intent
+          import android.os.Build
+          import android.provider.Settings
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "lovers_style/native"
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "openNotificationAccessSettings" -> {
+                                  try {
+                                      val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                      startActivity(intent)
+                                      result.success(true)
+                                  } catch (e: Exception) {
+                                      result.error("SETTINGS_FAIL", e.message, null)
+                                  }
+                              }
+                              "openBatteryOptimizationSettings" -> {
+                                  try {
+                                      val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                      startActivity(intent)
+                                      result.success(true)
+                                  } catch (e: Exception) {
+                                      result.error("BATTERY_FAIL", e.message, null)
+                                  }
+                              }
+                              "getAndroidVersion" -> result.success(Build.VERSION.SDK_INT)
+                              else -> result.notImplemented()
+                          }
+                      }
+              }
+          }
+          KOTLIN
+
+          cat > android/app/src/main/AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <uses-permission android:name="android.permission.WAKE_LOCK"/>
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+              <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
+              <uses-feature android:name="android.hardware.camera" android:required="false"/>
+              <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+
+              <application
+                  android:label="Lovers Style"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher"
+                  android:usesCleartextTraffic="true">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:taskAffinity=""
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true">
+                      <meta-data
+                          android:name="io.flutter.embedding.android.NormalTheme"
+                          android:resource="@style/NormalTheme"/>
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name="id.flutter.flutter_background_service.BackgroundService"
+                      android:foregroundServiceType="location"
+                      android:exported="false"/>
+
+                  <meta-data
+                      android:name="flutterEmbedding"
+                      android:value="2"/>
+              </application>
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.PROCESS_TEXT"/>
+                      <data android:mimeType="text/plain"/>
+                  </intent>
+              </queries>
+          </manifest>
+          XML
+
+          python3 - <<'PY'
+          import re
+          p = 'android/app/build.gradle'
+          s = open(p).read()
+          s = s.replace('com.loversstyle.lovers_style', 'com.loversstyle.app')
+          s = re.sub(r'minSdk\s*=?\s*flutter\.minSdkVersion', 'minSdk = 24', s)
+          s = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', s)
+          s = re.sub(r'targetSdk\s*=?\s*flutter\.targetSdkVersion', 'targetSdk = 34', s)
+          s = re.sub(r'targetSdkVersion\s+flutter\.targetSdkVersion', 'targetSdkVersion 34', s)
+          s = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 34', s)
+          s = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 34', s)
+
+          if 'coreLibraryDesugaringEnabled' not in s:
+              s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true')
+          if 'desugar_jdk_libs' not in s:
+              s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+          if 'multiDexEnabled' not in s:
+              s = s.replace('defaultConfig {', 'defaultConfig {\n        multiDexEnabled true')
+          open(p, 'w').write(s)
+          print('PATCHED app/build.gradle')
+          PY
+
+      - name: Clean & get dependencies after scaffold
         run: |
-          rm -rf android/.gradle android/build
           flutter clean
           flutter pub get
-
-      - name: Precache Android artifacts
-        run: flutter precache --android
 
       - name: Build release APK
         run: flutter build apk --release --split-per-abi
