@@ -33,14 +33,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       final client = Supabase.instance.client;
-      UserResponse res;
+
       if (client.auth.currentUser == null) {
-        res = await client.auth.signInAnonymously();
-      } else {
-        res = UserResponse.fromJson(client.auth.currentUser!.toJson());
+        await client.auth.signInAnonymously();
       }
 
-      final uid = res.user?.id;
+      final uid = client.auth.currentUser?.id;
       if (uid == null) throw Exception('Gagal membuat sesi anonim');
 
       await SupabaseService.upsertUser(id: uid, username: name);
