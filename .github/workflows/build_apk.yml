@@ -182,6 +182,11 @@ jobs:
           </manifest>
           XML
 
+          # --- PATCH settings.gradle & gradle wrapper (inti perbaikan) ---
+          sed -i 's/id "com.android.application" version "8.1.0"/id "com.android.application" version "8.5.0"/' android/settings.gradle
+          sed -i 's/id "org.jetbrains.kotlin.android" version "1.7.10"/id "org.jetbrains.kotlin.android" version "2.0.21"/' android/settings.gradle
+          sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-all.zip|' android/gradle/wrapper/gradle-wrapper.properties
+
           python3 - <<'PY'
           import re
           p = 'android/app/build.gradle'
