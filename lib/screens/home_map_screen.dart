@@ -70,7 +70,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       if (mounted) setState(() => _premium = p);
     });
 
-    // Subscribe lokasi partner
     _locSub = SupabaseService.watchLocation(partnerId).listen((ping) {
       if (!mounted) return;
       setState(() => _lastPartnerPing = ping);
@@ -79,7 +78,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       _checkGeofences(ping);
     }, onError: (_) {});
 
-    // Subscribe warning masuk
     _warnSub = SupabaseService.watchWarnings(widget.me.id).listen((list) {
       for (final w in list) {
         if (_shownWarningIds.contains(w.id) || w.readAt != null) continue;
@@ -94,7 +92,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       }
     });
 
-    // Subscribe camera request
     _camSub = SupabaseService.watchCameraRequests(widget.me.id).listen((list) {
       for (final req in list) {
         if (req.status != 'pending') continue;
@@ -105,7 +102,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       }
     });
 
-    // Subscribe SOS
     _sosSub = SupabaseService.watchSos(widget.me.id).listen((list) {
       for (final s in list) {
         if (_shownSosIds.contains(s.id)) continue;
@@ -118,9 +114,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       }
     });
 
-    // Load lokasi terakhir untuk pusat peta
-    final lastPartner =
-        await SupabaseService.getLastLocation(partnerId);
+    final lastPartner = await SupabaseService.getLastLocation(partnerId);
     final lastMe = await SupabaseService.getLastLocation(widget.me.id);
     if (mounted) {
       setState(() {
@@ -183,8 +177,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
 
   Future<void> _checkGeofences(LocationPing ping) async {
     try {
-      final fences =
-          await SupabaseService.listGeofences(widget.me.id);
+      final fences = await SupabaseService.listGeofences(widget.me.id);
       for (final g in fences) {
         final dist = LocationService.distanceMeters(
             ping.lat, ping.lng, g.lat, g.lng);
@@ -204,24 +197,27 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
 
   Future<void> _updateCircle(LocationPing ping, {required bool isPartner}) async {
     if (!_styleLoaded || _mapCtrl == null) return;
+
     final opts = CircleOptions(
+      geometry: LatLng(ping.lat, ping.lng),
       circleColor: isPartner ? '#FF5C8A' : '#5C9CFF',
       circleRadius: isPartner ? 12 : 8,
       circleStrokeWidth: 2.0,
       circleStrokeColor: '#FFFFFF',
     );
+
     try {
       if (isPartner) {
         if (_partnerCircle == null) {
-          _partnerCircle = await _mapCtrl!.addCircle(opts, LatLng(ping.lat, ping.lng));
+          _partnerCircle = await _mapCtrl!.addCircle(opts);
         } else {
-          await _mapCtrl!.updateCircle(_partnerCircle!, opts, LatLng(ping.lat, ping.lng));
+          await _mapCtrl!.updateCircle(_partnerCircle!, opts);
         }
       } else {
         if (_meCircle == null) {
-          _meCircle = await _mapCtrl!.addCircle(opts, LatLng(ping.lat, ping.lng));
+          _meCircle = await _mapCtrl!.addCircle(opts);
         } else {
-          await _mapCtrl!.updateCircle(_meCircle!, opts, LatLng(ping.lat, ping.lng));
+          await _mapCtrl!.updateCircle(_meCircle!, opts);
         }
       }
     } catch (_) {}
@@ -234,8 +230,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
       await _mapCtrl?.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
-            target:
-                LatLng(_lastPartnerPing!.lat, _lastPartnerPing!.lng),
+            target: LatLng(_lastPartnerPing!.lat, _lastPartnerPing!.lng),
             zoom: 16.0,
             tilt: 60.0,
             bearing: 0.0,
@@ -261,8 +256,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
     }
 
     final myName = widget.me.username.toUpperCase();
-    final msg =
-        'WOY KATA $myName JANGAN NGEBUT-NGEBUT BAWA NYA';
+    final msg = 'WOY KATA $myName JANGAN NGEBUT-NGEBUT BAWA NYA';
 
     try {
       await SupabaseService.sendSpeedWarning(
@@ -331,8 +325,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
     if (confirm != true) return;
 
     try {
-      final ping =
-          await LocationService().currentOnce(widget.me.id);
+      final ping = await LocationService().currentOnce(widget.me.id);
       if (ping == null) throw Exception('Lokasi tidak tersedia');
       final now = DateTime.now();
       await SupabaseService.sendSos(SosEvent(
@@ -373,7 +366,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
     final ping = _lastPartnerPing;
     final target = (ping != null)
         ? LatLng(ping.lat, ping.lng)
-        : const LatLng(-6.2, 106.8166); // default Jakarta
+        : const LatLng(-6.2, 106.8166);
 
     return Scaffold(
       body: Stack(
@@ -391,8 +384,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
             myLocationEnabled: false,
             trackCameraPosition: true,
           ),
-
-          // Top: partner status card
           Positioned(
             top: 0,
             left: 0,
@@ -414,8 +405,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
               ),
             ),
           ),
-
-          // Bottom action bar
           Positioned(
             left: 0,
             right: 0,
@@ -464,8 +453,6 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
               ),
             ),
           ),
-
-          // Top-right menu
           Positioned(
             top: 80,
             right: 12,
