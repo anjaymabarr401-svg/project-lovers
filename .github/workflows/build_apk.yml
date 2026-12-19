@@ -37,8 +37,11 @@ jobs:
           cp -rn _scaffold/android/app/src/profile android/app/src/ || true
           rm -rf _scaffold
 
-      - name: Get dependencies
-        run: flutter pub get
+      - name: Clean Gradle & Flutter cache
+        run: |
+          rm -rf android/.gradle android/build
+          flutter clean
+          flutter pub get
 
       - name: Precache Android artifacts
         run: flutter precache --android
