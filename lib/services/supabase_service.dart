@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
 
@@ -32,7 +33,6 @@ class SupabaseService {
     await client.from('users').update({'username': username}).eq('id', id);
   }
 
-  // Pairing: generate 6-char code on this device, partner enters it.
   static Future<void> createPairingCode(String code, String ownerId) async {
     await client.from('pairing_codes').upsert({
       'code': code,
@@ -52,8 +52,7 @@ class SupabaseService {
 
     final ownerId = data['owner_id'] as String;
     if (ownerId == joinerId) return null;
-    final expires =
-        DateTime.tryParse(data['expires_at']?.toString() ?? '');
+    final expires = DateTime.tryParse(data['expires_at']?.toString() ?? '');
     if (expires == null || DateTime.now().isAfter(expires)) return null;
 
     await client.from('users').update({'partner_id': joinerId}).eq('id', ownerId);
@@ -177,9 +176,11 @@ class SupabaseService {
     required String path,
     required List<int> bytes,
   }) async {
-    await client.storage
-        .from(bucket)
-        .uploadBinary(path, bytes, fileOptions: const FileOptions(upsert: true));
+    await client.storage.from(bucket).uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: const FileOptions(upsert: true),
+        );
     return client.storage.from(bucket).getPublicUrl(path);
   }
 
@@ -217,8 +218,9 @@ class SupabaseService {
               partnerId: m['partner_id'] as String,
               lat: (m['lat'] as num).toDouble(),
               lng: (m['lng'] as num).toDouble(),
-              createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
-                  DateTime.now(),
+              createdAt:
+                  DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+                      DateTime.now(),
             )).toList());
   }
 }
